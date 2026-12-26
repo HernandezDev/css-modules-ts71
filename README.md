@@ -155,15 +155,57 @@ export type Pet = components['schemas']['Pet']
 
 ### 3. Uso en el componente
 
-```ts
-const { data } = await api.GET('/pet/findByStatus', {
-  params: { query: { status: 'available' } },
-})
+Fragmentos de `src/App.tsx`:
 
-const { error } = await api.POST('/store/order', {
-  body: { petId, quantity: 1, status: 'placed', complete: false },
-})
+```ts
+async function loadPets() {
+  try {
+    const { data, response } = await api.GET('/pet/findByStatus', {
+      params: { query: { status: 'available' } },
+      signal: controller.signal,
+    })
+
+    if (!response.ok || !data) {
+      setState({ status: 'error' })
+    } else {
+      setState({ status: 'ready', pets: data })
+    }
+  } catch {
+    if (!controller.signal.aborted) setState({ status: 'error' })
+  }
+}
 ```
+
+```ts
+async function buy(petId: number) {
+  setBuyingId(petId)
+  setFailedId(undefined)
+
+  try {
+    const { response } = await api.POST('/store/order', {
+      body: {
+        petId,
+        quantity: 1,
+        shipDate: new Date().toISOString(),
+        status: 'placed',
+        complete: false,
+      },
+    })
+
+    if (!response.ok) {
+      setFailedId(petId)
+    } else {
+      setPurchasedIds((ids) => new Set(ids).add(petId))
+    }
+  } catch {
+    setFailedId(petId)
+  } finally {
+    setBuyingId(undefined)
+  }
+}
+```
+
+`response.ok` indica si el servidor respondió con un código 2xx. El `catch` cubre los fallos de red, cuando no llega ninguna respuesta.
 
 Al escribir `api.GET('`, el editor sugiere solo las rutas que aceptan GET. Conoce los parámetros obligatorios de cada una, los valores permitidos (`status` solo acepta `'available'`, `'pending'` o `'sold'`) y el tipo de `data` en la respuesta.
 

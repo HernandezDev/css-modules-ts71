@@ -24,11 +24,16 @@ function App() {
 
     async function loadPets() {
       try {
-        const { data } = await api.GET('/pet/findByStatus', {
+        const { data, response } = await api.GET('/pet/findByStatus', {
           params: { query: { status: 'available' } },
           signal: controller.signal,
         })
-        setState(data ? { status: 'ready', pets: data } : { status: 'error' })
+
+        if (!response.ok || !data) {
+          setState({ status: 'error' })
+        } else {
+          setState({ status: 'ready', pets: data })
+        }
       } catch {
         if (!controller.signal.aborted) setState({ status: 'error' })
       }
@@ -43,7 +48,7 @@ function App() {
     setFailedId(undefined)
 
     try {
-      const { error } = await api.POST('/store/order', {
+      const { response } = await api.POST('/store/order', {
         body: {
           petId,
           quantity: 1,
@@ -52,7 +57,8 @@ function App() {
           complete: false,
         },
       })
-      if (error) {
+
+      if (!response.ok) {
         setFailedId(petId)
       } else {
         setPurchasedIds((ids) => new Set(ids).add(petId))
